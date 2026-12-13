@@ -6,7 +6,7 @@
 </head>
 <body>
 <title>스파이크 클릭 코딩</title>
-<meta name="app-version" content="v2.0">
+<meta name="app-version" content="v2.1">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -185,7 +185,7 @@ pre.code .nu { color: var(--code-num); }
   <div class="brand">
     <div class="hub" aria-hidden="true"><span></span></div>
     <div>
-      <h1>스파이크 클릭 코딩 <span class="ver">v2.0</span></h1>
+      <h1>스파이크 클릭 코딩 <span class="ver">v2.1</span></h1>
       <p class="sub">버튼을 눌러 동작을 쌓으면 SPIKE Prime 파이썬 코드가 만들어져요</p>
     </div>
   </div>
@@ -195,8 +195,9 @@ pre.code .nu { color: var(--code-num); }
   </div>
 </header>
 <details class="changelog">
-  <summary>업데이트 기록 (지금 v2.0)</summary>
+  <summary>업데이트 기록 (지금 v2.1)</summary>
   <ul>
+    <li><b>v2.1</b> 2026-12-13 · 컬러센서 사용 체크박스: 끄면 컬러센서 포트와 라인 정렬 버튼이 숨겨져요</li>
     <li><b>v2.0</b> 2026-11-15 · 컬러센서 2개 라인 정렬 블록, 프로그램 저장·불러오기, .py / 프로그램 파일 받기·열기</li>
     <li><b>v1.0</b> 2026-11-15 · 첫 버전: 자이로 직진·회전, 모터, 기다리기, 경기장 미리보기, SPIKE 앱 3 / Pybricks 코드</li>
   </ul>
@@ -213,7 +214,7 @@ pre.code .nu { color: var(--code-num); }
         <button type="button" class="pbtn t-turn" data-add="right"><span class="ic">↷</span>오른쪽 회전<small>자이로 각도</small></button>
         <button type="button" class="pbtn t-motor" data-add="motor"><span class="ic">⟳</span>모터 돌리기<small>팔·집게 등</small></button>
         <button type="button" class="pbtn t-wait" data-add="wait"><span class="ic">⏱</span>기다리기<small>잠깐 멈춤</small></button>
-        <button type="button" class="pbtn t-align span2" data-add="align"><span class="ic">⊟</span>라인 정렬<small>컬러센서 2개로 검은 선에 똑바로 맞추기</small></button>
+        <button type="button" class="pbtn t-align span2" data-add="align" id="add-align"><span class="ic">⊟</span>라인 정렬<small>컬러센서 2개로 검은 선에 똑바로 맞추기</small></button>
       </div>
       <p class="hint">블록을 선택해 두면 그 다음 칸에 추가돼요.</p>
     </div>
@@ -238,10 +239,11 @@ pre.code .nu { color: var(--code-num); }
         <label class="wide" id="wheel-custom-wrap" hidden>바퀴 지름 (cm)
           <input type="number" id="s-wheel-custom" min="2" max="20" step="0.1" value="5.6">
         </label>
-        <label>왼쪽 컬러센서
+        <label class="wide check"><input type="checkbox" id="s-usecolor"> 컬러센서 사용 (라인 정렬)</label>
+        <label class="cs-port">왼쪽 컬러센서
           <select id="s-ceL"></select>
         </label>
-        <label>오른쪽 컬러센서
+        <label class="cs-port">오른쪽 컬러센서
           <select id="s-ceR"></select>
         </label>
         <div class="wide field-l">팔·집게 모터 포트
@@ -374,7 +376,7 @@ pre.code .nu { color: var(--code-num); }
     mode: "spike3",
     blocks: SAMPLE.map(withId),
     sel: -1,
-    s: { left: "A", right: "B", ceL: "E", ceR: "F", wheel: "5.6", wheelCustom: 5.6, attach: ["C", "D"], kp: 2, axle: 11.2, flip: false },
+    s: { left: "A", right: "B", ceL: "E", ceR: "F", wheel: "5.6", wheelCustom: 5.6, attach: ["C", "D"], kp: 2, axle: 11.2, flip: false, useColor: false },
     start: { x: 30, y: 90, dir: -90 }
   };
 
@@ -423,9 +425,15 @@ pre.code .nu { color: var(--code-num); }
     $("s-kp").value = state.s.kp;
     $("s-axle").value = state.s.axle;
     $("s-flip").checked = !!state.s.flip;
+    if (usesAlign()) state.s.useColor = true;
+    $("s-usecolor").checked = !!state.s.useColor;
+    $("s-usecolor").disabled = usesAlign();
+    $("s-usecolor").parentElement.title = usesAlign() ? "라인 정렬 블록을 모두 지우면 끌 수 있어요" : "";
+    document.querySelectorAll(".cs-port").forEach((el) => { el.hidden = !state.s.useColor; });
+    $("add-align").hidden = !state.s.useColor;
     $("s-dir").value = String(state.start.dir);
     $("s-attach").innerHTML = PORTS.map((p) => {
-      const drive = [state.s.left, state.s.right].includes(p) || (usesAlign() && [state.s.ceL, state.s.ceR].includes(p));
+      const drive = [state.s.left, state.s.right].includes(p) || (state.s.useColor && [state.s.ceL, state.s.ceR].includes(p));
       return `<label class="chip"${drive ? ' style="opacity:.4"' : ""}><input type="checkbox" value="${p}"${state.s.attach.includes(p) ? " checked" : ""}${drive ? " disabled" : ""}> ${p}</label>`;
     }).join("");
     $("s-attach").querySelectorAll("input").forEach((cb) => cb.addEventListener("change", () => {
@@ -450,6 +458,7 @@ pre.code .nu { color: var(--code-num); }
   }
   $("s-left").addEventListener("change", (e) => { state.s.left = e.target.value; state.s.attach = state.s.attach.filter((p) => p !== state.s.left); renderAll(); });
   $("s-right").addEventListener("change", (e) => { state.s.right = e.target.value; state.s.attach = state.s.attach.filter((p) => p !== state.s.right); renderAll(); });
+  $("s-usecolor").addEventListener("change", (e) => { state.s.useColor = e.target.checked; renderAll(); });
   $("s-ceL").addEventListener("change", (e) => { state.s.ceL = e.target.value; renderAll(); });
   $("s-ceR").addEventListener("change", (e) => { state.s.ceR = e.target.value; renderAll(); });
   const usesAlign = () => state.blocks.some((b) => b.type === "align");
@@ -462,7 +471,7 @@ pre.code .nu { color: var(--code-num); }
 
   /* ---------- 동작 목록 ---------- */
   function attachOptions() {
-    const list = state.s.attach.length ? state.s.attach : PORTS.filter((p) => ![state.s.left, state.s.right, state.s.ceL, state.s.ceR].includes(p));
+    const list = state.s.attach.length ? state.s.attach : PORTS.filter((p) => ![state.s.left, state.s.right].concat(state.s.useColor ? [state.s.ceL, state.s.ceR] : []).includes(p));
     return list;
   }
   function fieldHtml(b, i, f) {
@@ -603,7 +612,7 @@ pre.code .nu { color: var(--code-num); }
   function genSpike3() {
     const s = state.s;
     const L = [];
-    L.push("# 스파이크 클릭 코딩 v2.0으로 만든 코드 (SPIKE 앱 3 파이썬)");
+    L.push("# 스파이크 클릭 코딩 v2.1로 만든 코드 (SPIKE 앱 3 파이썬)");
     const al = usesAlign();
     L.push("from hub import port, motion_sensor");
     L.push(al ? "import motor, motor_pair, runloop, color_sensor" : "import motor, motor_pair, runloop");
@@ -728,7 +737,7 @@ pre.code .nu { color: var(--code-num); }
     const s = state.s;
     const used = PORTS.filter((p) => state.blocks.some((b) => b.type === "motor" && b.port === p));
     const L = [];
-    L.push("# 스파이크 클릭 코딩 v2.0으로 만든 코드 (Pybricks)");
+    L.push("# 스파이크 클릭 코딩 v2.1로 만든 코드 (Pybricks)");
     L.push("from pybricks.hubs import PrimeHub");
     const al = usesAlign();
     L.push(al ? "from pybricks.pupdevices import Motor, ColorSensor" : "from pybricks.pupdevices import Motor");
